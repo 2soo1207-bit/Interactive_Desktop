@@ -70,8 +70,14 @@ export class Windows {
     return active?.history[active.location]
   }
 
+  #findOpen(id: string) {
+    return this.#windows.get(id) ?? [...this.#windows.values()].find(entry => entry.history[entry.location].id === id)
+  }
+
+  isOpen(id: string) { return this.#findOpen(id) !== undefined }
+
   open(app: DesktopApp, opener: HTMLButtonElement, launchInput?: Parameters<OpenApp>[2], initialArea?: () => Bounds) {
-    const existing = this.#windows.get(app.id)
+    const existing = this.#findOpen(app.id)
     if (existing) {
       existing.opener = opener
       const restoring = existing.element.hidden

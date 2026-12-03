@@ -65,7 +65,7 @@ vite.config.ts                HTTPS와 LAN 설정
 
 MOTION LAB의 **I LOVE 3CE**, GAMES의 **Pillow Game**과 **HONEY TTEOK**, 데스크톱의 **PHOTO BOOTH**와 **YouTube**는 메뉴바 아래의 전체화면 영역에 표시됩니다. 왼쪽 위 닫기 버튼을 누르면 열어 둔 창과 데스크톱으로 돌아갑니다. **MEMO** 방명록은 데스크톱 중앙의 독립 창으로 열리며 제목 표시줄을 잡아 옮길 수 있습니다. **GALLERY**에는 `src/apps/catalog.ts`에서 `items`나 앱 `entry`를 지정해 콘텐츠를 연결할 수 있습니다.
 
-Finder 창의 제목을 누르면 폴더를 전환할 수 있습니다. 탐색 기록은 창마다 저장되며 뒤로·앞으로 버튼으로 이동합니다. 노란 버튼으로 최소화한 창은 해당 창을 처음 열었던 데스크톱 폴더 아이콘에서 복원합니다.
+Finder 창의 제목을 누르면 폴더를 전환할 수 있습니다. 탐색 기록은 창마다 저장되며 뒤로·앞으로 버튼으로 이동합니다. 노란 버튼으로 최소화한 창은 Dock이나 데스크톱 아이콘에서 복원합니다. Dock의 Finder에서는 사이트 폴더를 탐색할 수 있고, Calendar는 기기의 오늘 날짜를 표시합니다.
 
 1. 새 Vite 앱의 `index.html`과 소스 및 에셋을 `apps/<이름>/`에 둡니다. 빌드에서 각 폴더의 `index.html`을 진입점으로 찾습니다. 이미 빌드한 정적 앱은 `public/apps/<이름>/`에 둘 수 있습니다.
 2. `src/apps/catalog.ts`의 `motionLab` 또는 `games`에 항목을 추가합니다. `id`, `name`, `entry`를 지정하고, PNG나 SVG를 `public/brand/`에 추가한 뒤 `iconImage`에 `'brand/example.png'`처럼 적습니다.

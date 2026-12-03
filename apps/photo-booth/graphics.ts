@@ -1,7 +1,7 @@
 import { uiFont } from '../shared/typography.ts'
 import { assetURL, layoutOf, STICKERS } from './config.ts'
 import type { Filter, Frame, Photo, Sticker } from './config.ts'
-import { cutoutFrameWindows } from './frame-overlay.ts'
+import { cutoutFrameWindows, recolorFrameBackground } from './frame-overlay.ts'
 
 export function makeCanvas(width: number, height: number) {
   const canvas = document.createElement('canvas')
@@ -101,7 +101,11 @@ export async function composeBase(photos: readonly Photo[], frame: Frame, filter
     const stamp = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('.')
     ctx.fillText(stamp, layout.width / 2, layout.footerY + 58)
   }
-  if (overlay) ctx.drawImage(frame.cutoutWindows ? cutoutFrameWindows(overlay, layout) : overlay, 0, 0, canvas.width, canvas.height)
+  if (overlay) {
+    const artwork = frame.cutoutWindows ? cutoutFrameWindows(overlay, layout) : overlay
+    const prepared = frame.backgroundCorrection ? recolorFrameBackground(artwork, frame.backgroundCorrection) : artwork
+    ctx.drawImage(prepared, 0, 0, canvas.width, canvas.height)
+  }
   return canvas
 }
 

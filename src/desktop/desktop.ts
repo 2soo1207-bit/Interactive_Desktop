@@ -1,5 +1,6 @@
 import { cameraApp } from '../apps/camera-preview'
 import { apps } from '../apps/catalog'
+import { systemDockItems } from '../apps/dock-system-apps'
 import { FileLibrary } from '../apps/files'
 import { FrameHost } from '../apps/frame-host'
 import { appIcon } from '../apps/runtime'
@@ -8,10 +9,11 @@ import { Camera } from '../core/camera'
 import { HandInput } from '../core/hand-tracking'
 import type { HandTracker } from '../core/hand-tracking'
 import { bindDrag } from '../core/pointer'
-import type { Point } from '../ui/geometry'
+import type { Point, Size } from '../ui/geometry'
+import { buildDock } from './dock'
 import { buildMenuBar } from './menu-bar'
 import { buildProgramPlayer } from './program-player'
-import { fitShortcut, planShortcuts, resizeShortcuts, separateShortcuts, spaceForWindow } from './shortcut-layout'
+import { appendShortcut, fitShortcut, planShortcuts, resizeShortcuts, separateShortcuts, spaceForWindow } from './shortcut-layout'
 import type { ShortcutLayout } from './shortcut-layout'
 import { Windows } from './windows'
 
@@ -32,35 +34,46 @@ export function buildDesktop(onLock: () => void, tracker: HandTracker) {
     <div class="hand-cursor" aria-hidden="true" hidden></div>
   `
 
+  const folders = apps.filter((app) => app.surface === 'folder')
+  const dockApps = [...apps, cameraApp]
+  const systemApps = systemDockItems(folders)
+  const dock = buildDock(dockApps, systemApps, openApp)
+  const workspace = screen.querySelector<HTMLElement>('.desktop-workspace')!
+  workspace.style.setProperty('--dock-count', String(dockApps.length + systemApps.length))
+  workspace.append(dock.element)
+
   const video = screen.querySelector<HTMLVideoElement>('video')!
   video.muted = true
   const camera = new Camera(video)
   const frames = new FrameHost(camera)
-  const hand = new HandInput(camera, screen.querySelector<HTMLElement>('.hand-cursor')!, tracker, (target) => frames.setHandTarget(target))
+  const hand = new HandInput(camera, screen.querySelector<HTMLElement>('.hand-cursor')!, tracker,
+    (target) => frames.setHandTarget(target), dock.setHandPosition)
   const files = new FileLibrary()
   const context = { camera, files, frames, hand }
-  const workspace = screen.querySelector<HTMLElement>('.desktop-workspace')!
   let activeProgram: DesktopApp | undefined
   const programs = buildProgramPlayer(screen.querySelector<HTMLElement>('.program-layer')!, context, (app) => {
     activeProgram = app
+    hand.setSuspended(Boolean(app?.keyboardOnly))
     workspace.inert = Boolean(app)
     screen.toggleAttribute('data-program-open', Boolean(app))
+    dock.clear()
     updateActiveApp()
     menu.hidePanels()
     frames.updateVisibility()
   })
   const menu = buildMenuBar(camera, hand, onLock, programs.setEffectsMuted, openCamera)
   workspace.before(menu.element)
-  const openApp: OpenApp = (app, opener, input) => {
-    if (app.entry && !app.windowSize) programs.open(app, opener, input)
+  function openApp(app: DesktopApp, opener: HTMLButtonElement, input?: Parameters<OpenApp>[2]) {
+    if (app.id === cameraApp.id) openCamera(opener)
+    else if (app.entry && !app.windowSize) programs.open(app, opener, input)
     else windows.open(app, opener, input)
   }
   const shortcutArea = screen.querySelector<HTMLElement>('.shortcuts')!
   const layer = screen.querySelector<HTMLElement>('.window-layer')!
-  const folders = apps.filter((app) => app.surface === 'folder')
   const folderShortcuts = folders.filter((app) => app.id !== 'gallery')
   const groups = [folderShortcuts, apps.filter((app) => !folderShortcuts.includes(app))].filter((group) => group.length)
   const groupSizes = groups.map((group) => group.length)
+  const expandedGroupSizes = [...groupSizes.slice(0, -1), groupSizes.at(-1)! + 1]
   const shortcuts: HTMLButtonElement[] = []
   let shortcutLayout: ShortcutLayout | undefined
   let positions: Point[] = []
@@ -81,6 +94,7 @@ export function buildDesktop(onLock: () => void, tracker: HandTracker) {
   function updateActiveApp() {
     const app = activeProgram ?? windows.activeApp
     menu.setActiveApp(app?.menuName ?? app?.name)
+    dock.updateRunning(id => id === activeProgram?.id || windows.isOpen(id))
   }
 
   function placeShortcut(index: number, position: Point) {
@@ -89,16 +103,20 @@ export function buildDesktop(onLock: () => void, tracker: HandTracker) {
     shortcuts[index].style.top = `${position.y}px`
   }
 
+  function planDesktopShortcuts(area: Size) {
+    return appendShortcut(planShortcuts(area, groupSizes)) ?? planShortcuts(area, expandedGroupSizes)
+  }
+
   function layoutShortcuts(reset = false) {
     const area = { width: shortcutArea.clientWidth, height: shortcutArea.clientHeight }
     if (!area.width || !area.height) return
     const previous = shortcutLayout
     if (!reset && previous?.area.width === area.width && previous.area.height === area.height) return
-    let layout = planShortcuts(area, groupSizes)
+    let layout = planDesktopShortcuts(area)
     const cameraSpace = spaceForWindow(layout, cameraApp.windowSize)
     if (cameraSpace.width < 284 || cameraSpace.height < 206) {
       // Keep the two groups at the upper right and leave a usable preview below.
-      layout = { ...planShortcuts({ ...area, height: Math.floor(area.height / 2) }, groupSizes), area }
+      layout = { ...planDesktopShortcuts({ ...area, height: Math.floor(area.height / 2) }), area }
     }
     const resized = !reset && movedShortcuts && previous ? resizeShortcuts(positions, previous, layout) : undefined
     const { width, height } = layout.box
@@ -115,7 +133,8 @@ export function buildDesktop(onLock: () => void, tracker: HandTracker) {
     next.forEach((position, index) => placeShortcut(index, position))
   }
 
-  groups.flat().forEach((app, index) => {
+  const shortcutApps = [...groups.flat(), cameraApp]
+  shortcutApps.forEach((app, index) => {
     const shortcut = document.createElement('button')
     shortcut.type = 'button'
     shortcut.className = 'desktop-shortcut'
@@ -162,6 +181,7 @@ export function buildDesktop(onLock: () => void, tracker: HandTracker) {
       screen.inert = true
       frames.updateVisibility()
       menu.hidePanels()
+      dock.clear()
       hand.setEnabled(false)
     },
   }

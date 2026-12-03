@@ -1,4 +1,4 @@
-import type { Layout } from './config.ts'
+import type { FrameColorCorrection, Layout } from './config.ts'
 
 const overlays = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>()
 
@@ -41,6 +41,36 @@ export function cutoutFrameWindows(image: HTMLImageElement, layout: Layout) {
       rgba[index * 4 + 3] = 0
       offer(x - 1, y); offer(x + 1, y); offer(x, y - 1); offer(x, y + 1)
     }
+  }
+  ctx.putImageData(pixels, 0, 0)
+  cached.set(key, canvas)
+  return canvas
+}
+
+const correctedFrames = new WeakMap<HTMLImageElement | HTMLCanvasElement, Map<string, HTMLCanvasElement>>()
+
+export function recolorFrameBackground(image: HTMLImageElement | HTMLCanvasElement, { from, to }: FrameColorCorrection) {
+  const key = `${from.join(',')}:${to.join(',')}`
+  let cached = correctedFrames.get(image)
+  if (!cached) { cached = new Map(); correctedFrames.set(image, cached) }
+  const previous = cached.get(key)
+  if (previous) return previous
+
+  const canvas = document.createElement('canvas')
+  canvas.width = image instanceof HTMLImageElement ? image.naturalWidth : image.width
+  canvas.height = image instanceof HTMLImageElement ? image.naturalHeight : image.height
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) throw new Error('프레임 색상을 준비할 수 없습니다.')
+  ctx.drawImage(image, 0, 0)
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const { data } = pixels
+  const [red, green, blue] = from
+  for (let i = 0; i < data.length; i += 4) {
+    // Match only the artwork's solid background, leaving the logo and cutouts intact.
+    if (data[i + 3] !== 255 || data[i] !== red || data[i + 1] !== green || data[i + 2] !== blue) continue
+    data[i] = to[0]
+    data[i + 1] = to[1]
+    data[i + 2] = to[2]
   }
   ctx.putImageData(pixels, 0, 0)
   cached.set(key, canvas)

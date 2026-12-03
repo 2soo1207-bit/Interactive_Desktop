@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f0f5">
+  <title>Claw Machine · 3CE Creative Playground</title>
+</head>
+<body>
+  <main class="arcade">
+    <header class="mast">
+      <span class="brand">3CE <i>×</i> KUROMI</span>
+      <div class="collection"><span>COLLECTION</span><b id="count">00 / 10</b><progress id="collection-meter" value="0" max="10" aria-label="모은 인형 수"></progress></div>
+    </header>
+    <section class="room">
+      <aside class="brief">
+        <h1>Claw <br>Machine</h1>
+        <p id="status" role="status">인형을 준비하고 있어요.</p>
+        <button id="start" type="button" disabled>Start game <span aria-hidden="true">↗</span></button>
+      </aside>
+      <canvas id="cabinet" tabindex="-1" aria-label="Claw Machine. 드래그로 좌우 회전"></canvas>
+    </section>
+    <footer class="controls">
+      <span class="rotate"><span aria-hidden="true">↔</span> 드래그로 시점 회전</span>
+      <div class="keyboard" aria-label="키보드 조작 안내">
+        <div class="key-group"><div class="arrows" aria-hidden="true">
+          <kbd data-code="ArrowUp">↑</kbd><kbd data-code="ArrowLeft">←</kbd><kbd data-code="ArrowDown">↓</kbd><kbd data-code="ArrowRight">→</kbd>
+        </div><span>이동</span></div>
+        <div class="key-group"><kbd class="space" data-code="Space">Space</kbd><span>뽑기</span></div>
+      </div>
+    </footer>
+    <section class="reward" hidden aria-live="polite">
+      <div class="reward-card">
+        <div class="reward-art"><img id="reveal-image" alt=""></div>
+        <div class="reward-caption"><span id="reveal-label"></span><h2 id="shade"></h2></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
+

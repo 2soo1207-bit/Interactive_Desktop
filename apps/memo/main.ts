@@ -66,10 +66,20 @@ let busy = false
 let recentOnly = false
 let hasMore = false
 let listError = ''
+let reloadNeeded = false
+const received = new Map<string, Memo>()
+function ordered(rows: Memo[]) {
+  return [...new Map(rows.map(row => [row.id, row])).values()].sort((a, b) =>
+    Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id))
+}
+function scheduleReload() {
+  if (busy) reloadNeeded = true
+  else void loadList()
+}
 
 try {
   store = memoStore(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
-  app.querySelector('[data-storage]')!.textContent = store.shared ? '공개 방명록' : '이 브라우저에 저장'
+  app.querySelector('[data-storage]')!.textContent = '공개 방명록'
 } catch {
   listError = '공유 방명록의 연결 설정을 확인해 주세요.'
   submit.disabled = true
@@ -122,7 +132,7 @@ async function loadList(before?: Memo) {
     if (signal.aborted) return
     const known = before ? entries : []
     const ids = new Set(known.map(({ id }) => id))
-    entries = [...known, ...page.slice(0, pageSize).filter(({ id }) => !ids.has(id))]
+    entries = ordered([...known, ...page.slice(0, pageSize).filter(({ id }) => !ids.has(id)), ...received.values()])
     hasMore = page.length > pageSize
     listError = ''
     renderList()
@@ -133,6 +143,7 @@ async function loadList(before?: Memo) {
     }
   } finally {
     setBusy(false)
+    if (reloadNeeded && !signal.aborted) { reloadNeeded = false; void loadList() }
   }
 }
 
@@ -189,7 +200,8 @@ form.addEventListener('submit', async (event) => {
     if (signal.aborted) return
     pendingDraft = undefined
     form.reset()
-    entries = [memo, ...entries.filter(({ id }) => id !== memo.id)]
+    received.set(memo.id, memo)
+    entries = ordered([memo, ...entries])
     search.value = ''
     applyFilters()
     status.textContent = '메시지를 남겼습니다.'
@@ -197,6 +209,7 @@ form.addEventListener('submit', async (event) => {
     if (!signal.aborted) status.textContent = '메시지를 저장하지 못했습니다. 다시 시도해 주세요.'
   } finally {
     setBusy(false)
+    if (reloadNeeded && !signal.aborted) { reloadNeeded = false; void loadList() }
     nickname.readOnly = false
     message.readOnly = false
   }
@@ -208,5 +221,20 @@ function dispose() {
 }
 connectDesktop(null, { dispose })
 window.addEventListener('pagehide', dispose, { once: true })
-if (store) void loadList()
+if (store) {
+  const stop = store.subscribe(memo => {
+    received.set(memo.id, memo)
+    entries = ordered([...entries, memo])
+    renderList()
+  }, live => {
+    app.querySelector('[data-storage]')!.textContent = live ? '공개 방명록' : '공개 방명록 · 실시간 연결 재시도 중'
+    if (live) scheduleReload()
+  })
+  signal.addEventListener('abort', stop, { once: true })
+  const poll = window.setInterval(() => { if (!document.hidden) scheduleReload() }, 30000)
+  signal.addEventListener('abort', () => window.clearInterval(poll), { once: true })
+  window.addEventListener('online', scheduleReload, { signal })
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleReload() }, { signal })
+  void loadList()
+}
 else renderList()

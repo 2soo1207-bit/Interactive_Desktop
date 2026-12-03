@@ -67,6 +67,20 @@ export function separateShortcuts(a: Point, b: Point, { box, gap }: ShortcutLayo
   return Math.abs(a.x - b.x) >= box.width + gap || Math.abs(a.y - b.y) >= box.height + gap
 }
 
+// Use a free slot on the current grid before reflowing the existing shortcuts.
+export function appendShortcut(layout: ShortcutLayout): ShortcutLayout | undefined {
+  const { area, box, margin, gap, positions } = layout
+  const firstX = area.width - margin - box.width
+  for (let x = firstX; x >= margin; x -= box.width + gap) {
+    for (let y = margin; y + box.height <= area.height - margin; y += box.height + gap) {
+      const point = { x, y }
+      if (positions.every(other => separateShortcuts(point, other, layout))) {
+        return { ...layout, positions: [...positions, point] }
+      }
+    }
+  }
+}
+
 export function resizeShortcuts(points: Point[], before: ShortcutLayout, after: ShortcutLayout) {
   const from = limits(before)
   const to = limits(after)

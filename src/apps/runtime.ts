@@ -39,6 +39,7 @@ export interface DesktopApp {
   entry?: string
   items?: readonly DesktopApp[]
   usesCamera?: boolean
+  keyboardOnly?: boolean
   usesAudio?: boolean
   autoplayOrigins?: readonly string[]
   windowSize?: Size

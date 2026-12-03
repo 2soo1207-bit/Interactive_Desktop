@@ -56,7 +56,9 @@ export class HandInput {
   #camera: Camera
   #tracker: HandTracker
   #pointer: GesturePointer
+  #positionChanged: (point?: Point) => void
   #enabled = false
+  #suspended = false
   #run: AbortController | undefined
   #listener: ((state: HandState) => void) | undefined
   #lastSample: { point: Point; time: number } | undefined
@@ -67,9 +69,16 @@ export class HandInput {
   #nativePointers = new Map<number, Document>()
   #sampleTimeout = 0
 
-  constructor(camera: Camera, cursor: HTMLElement, tracker: HandTracker, targetChanged: (target: HTMLElement | undefined) => void) {
+  constructor(
+    camera: Camera,
+    cursor: HTMLElement,
+    tracker: HandTracker,
+    targetChanged: (target: HTMLElement | undefined) => void,
+    positionChanged: (point?: Point) => void,
+  ) {
     this.#camera = camera
     this.#tracker = tracker
+    this.#positionChanged = positionChanged
     this.#pointer = new GesturePointer(cursor, targetChanged)
     camera.subscribe(() => this.#sync())
 
@@ -112,6 +121,12 @@ export class HandInput {
 
   get enabled() { return this.#enabled }
 
+  setSuspended(suspended: boolean) {
+    if (this.#suspended === suspended) return
+    this.#suspended = suspended
+    this.#sync()
+  }
+
   setEnabled(enabled: boolean) {
     if (this.#enabled === enabled) return
     this.#enabled = enabled
@@ -129,6 +144,7 @@ export class HandInput {
     this.#clearPointer()
 
     if (!this.enabled) return this.#publish('Hand tracking is off.')
+    if (this.#suspended) return this.#publish('Keyboard controls are active in this game.')
     if (this.#camera.state.status === 'unavailable') return this.#publish('Camera unavailable.')
     if (this.#camera.state.status !== 'live') return this.#publish('Waiting for the camera.')
 
@@ -198,6 +214,7 @@ export class HandInput {
       opening: this.#pressed && sample.pinch >= pinchOpen,
       dwelling: !this.#pressed && !this.#waitForRelease && sample.pinch > pinchClose,
     })
+    this.#positionChanged(point)
   }
 
   #updatePinch(ratio: number, time: number) {
@@ -232,6 +249,7 @@ export class HandInput {
     this.#waitForRelease = true
     this.#pressed = false
     this.#pointer.cancel()
+    this.#positionChanged()
   }
 
   #publish(message: string, active = false) {

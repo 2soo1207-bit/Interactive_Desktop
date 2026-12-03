@@ -2,11 +2,14 @@ export type Step = 'start' | 'camera' | 'frame' | 'edit' | 'save'
 export interface Photo { id: string; canvas: HTMLCanvasElement; thumbnail: string }
 export interface Slot { x: number; y: number; width: number; height: number }
 export interface Layout { width: number; height: number; slots: readonly Slot[]; footerY: number }
+type RGB = readonly [number, number, number]
+export interface FrameColorCorrection { from: RGB; to: RGB }
 export interface Frame {
   id: string; name: string; description: string; thumbnail: string; image: string | null
   background: string; ink: string; photoBackground: string; radius: number
   border?: string; layout?: Layout; footer?: boolean
   cutoutWindows?: boolean
+  backgroundCorrection?: FrameColorCorrection
 }
 export interface Filter {
   id: string; name: string; brightness: number; contrast: number; saturation: number
@@ -21,26 +24,60 @@ export const LAYOUT: Layout = {
   slots: [407, 1179, 1951, 2723].map(y => ({ x: 92, y, width: 1266, height: 712 })),
 }
 
-// Original PNGs are copied unchanged into this isolated example so Vite also
-// includes them in production (the project disables public-directory copying).
-export const FRAMES: readonly Frame[] = [
+// Each group holds the original PNG and the photo-window coordinates for that artwork.
+export const FRAME_GROUPS: readonly { name: string; frames: readonly Frame[] }[] = [
   {
-    id: 'kuromi', name: 'Kuromi', description: '3CE × Kuromi',
-    thumbnail: 'frames/Frame_Kuromi.png', image: 'frames/Frame_Kuromi.png',
-    background: '#e8e8e9', ink: '#151515', photoBackground: '#e8e8e9', radius: 0,
-    footer: false, layout: LAYOUT,
+    name: 'WHITE',
+    frames: [{
+      id: 'white', name: 'WHITE', description: '3CE WHITE',
+      thumbnail: 'frames/Frame_W.png', image: 'frames/Frame_W.png',
+      background: '#FFFFFF', ink: '#151515', photoBackground: '#FFFFFF', radius: 0,
+      footer: false, layout: LAYOUT,
+    }],
   },
   {
-    id: 'pillow', name: 'Pillow', description: '3CE Pillow',
-    thumbnail: 'frames/Frame_Pillow.png', image: 'frames/Frame_Pillow.png',
-    background: '#e8e8e9', ink: '#151515', photoBackground: '#e8e8e9', radius: 0,
-    footer: false,
-    layout: {
-      width: 1448, height: 4344, footerY: 4200,
-      slots: [534, 1306, 2078, 2850].map(y => ({ x: 92, y, width: 1266, height: 712 })),
-    },
+    name: 'BLACK',
+    frames: [{
+      id: 'black', name: 'BLACK', description: '3CE BLACK',
+      thumbnail: 'frames/Frame_B.png', image: 'frames/Frame_B.png',
+      background: '#000000', ink: '#FFFFFF', photoBackground: '#000000', radius: 0,
+      footer: false, layout: LAYOUT,
+    }],
+  },
+  {
+    name: 'LIME',
+    frames: [{
+      id: 'lime', name: 'LIME', description: '3CE LIME',
+      thumbnail: 'frames/Frame_L.png', image: 'frames/Frame_L.png',
+      background: '#E0EC89', ink: '#151515', photoBackground: '#E0EC89', radius: 0,
+      footer: false, layout: LAYOUT,
+      backgroundCorrection: { from: [224, 237, 127], to: [224, 236, 137] },
+    }],
+  },
+  {
+    name: 'KUROMI',
+    frames: [{
+      id: 'kuromi', name: 'KUROMI', description: '3CE × Kuromi',
+      thumbnail: 'frames/Frame_Kuromi.png', image: 'frames/Frame_Kuromi.png',
+      background: '#e8e8e9', ink: '#151515', photoBackground: '#e8e8e9', radius: 0,
+      footer: false, layout: LAYOUT,
+    }],
+  },
+  {
+    name: 'LIP PILLOW',
+    frames: [{
+      id: 'pillow', name: 'LIP PILLOW', description: '3CE Pillow',
+      thumbnail: 'frames/Frame_Pillow.png', image: 'frames/Frame_Pillow.png',
+      background: '#e8e8e9', ink: '#151515', photoBackground: '#e8e8e9', radius: 0,
+      footer: false,
+      layout: {
+        width: 1448, height: 4344, footerY: 4200,
+        slots: [534, 1306, 2078, 2850].map(y => ({ x: 92, y, width: 1266, height: 712 })),
+      },
+    }],
   },
 ]
+export const FRAMES = FRAME_GROUPS.flatMap(group => group.frames)
 
 // Natural-strength tones. Edit these numbers to change both preview and export.
 export const FILTERS: readonly Filter[] = [

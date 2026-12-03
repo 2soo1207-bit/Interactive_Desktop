@@ -1,4 +1,5 @@
 @import "./ui/typography.css";
+@import "./desktop/dock.css";
 
 :root {
   font-family: var(--font-ui);
@@ -402,7 +403,7 @@ button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible {
 
 .desktop-stage {
   position: absolute;
-  inset: var(--menu-height) 0 env(safe-area-inset-bottom);
+  inset: var(--menu-height) 0 var(--dock-reserve);
   outline: none;
 }
 

@@ -1,0 +1,186 @@
+.desktop-workspace {
+  /* There is one gap per slot, plus two side insets and a divider. */
+  --dock-available-width: calc(100vw - 22px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  --dock-size: clamp(0px, min(calc(var(--dock-available-width) / (var(--dock-count) * 1.16 + .46)), 16svh), 57.5px);
+  --dock-gap: calc(var(--dock-size) * .16);
+  --dock-lift: calc(var(--dock-size) * .33);
+  --dock-bottom: calc(8px + env(safe-area-inset-bottom));
+  --dock-reserve: calc(var(--dock-bottom) + var(--dock-size) * 1.91);
+}
+
+.desktop-dock {
+  position: absolute;
+  z-index: 3;
+  inset: auto env(safe-area-inset-right) var(--dock-bottom) env(safe-area-inset-left);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--dock-gap);
+  width: max-content;
+  margin-inline: auto;
+  padding: calc(var(--dock-size) * .06) calc(var(--dock-size) * .22) calc(var(--dock-size) * .12);
+  isolation: isolate;
+}
+
+.desktop-dock::before {
+  position: absolute;
+  z-index: -1;
+  inset: var(--dock-lift) 0 0;
+  border: 1px solid #ffffff4d;
+  border-radius: max(12px, calc(var(--dock-size) * .46));
+  background: linear-gradient(165deg, rgba(231, 234, 225, .32), rgba(193, 200, 190, .18));
+  box-shadow: inset 0 1px 0 #ffffff35, 0 9px 30px #1a1c1b4d, 0 2px 8px #13141428;
+  backdrop-filter: blur(26px) saturate(135%);
+  pointer-events: none;
+  content: "";
+}
+
+.dock-group {
+  display: flex;
+  gap: var(--dock-gap);
+}
+
+.dock-divider {
+  align-self: flex-end;
+  width: calc(var(--dock-size) * .02);
+  height: var(--dock-size);
+  margin-block-end: calc(var(--dock-size) * .12);
+  background: #ffffff47;
+}
+
+.dock-slot {
+  position: relative;
+  display: grid;
+  place-items: start center;
+  width: var(--dock-size);
+  height: calc(var(--dock-size) * 1.26 + var(--dock-lift));
+  padding: calc(var(--dock-lift) + var(--dock-size) * .16) 0 calc(var(--dock-size) * .10);
+  border-radius: 9px;
+  outline-offset: -1px;
+}
+
+.dock-slot:focus-visible { z-index: 1; outline-color: #f3f6e8; }
+.dock-slot[data-highlighted] { z-index: 2; }
+
+.dock-visual {
+  display: grid;
+  place-items: center;
+  width: var(--dock-size);
+  height: var(--dock-size);
+  transform: scale(var(--dock-scale, 1));
+  transform-origin: center bottom;
+  transition: transform .2s var(--ease-out);
+  pointer-events: none;
+}
+
+.dock-visual .app-icon { --icon-size: var(--dock-size); }
+
+.dock-system-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Match the visible artwork across assets with different transparent insets. */
+.dock-visual :is(.dock-system-icon, .app-icon--image) {
+  scale: var(--dock-image-scale, 1.04);
+  translate: 0 var(--dock-image-offset, 0);
+}
+
+.dock-slot[data-dock-app="finder"] {
+  --dock-image-scale: .89;
+  --dock-image-offset: .8%;
+}
+
+.dock-slot[data-dock-app="music"] { --dock-image-scale: .84; }
+
+.dock-slot:is([data-dock-app="motion-lab"], [data-dock-app="games"]) {
+  --dock-image-scale: 1.07;
+  --dock-image-offset: -.8%;
+}
+
+.dock-slot[data-running]::after {
+  position: absolute;
+  bottom: calc(var(--dock-size) * .02);
+  left: 50%;
+  width: max(2px, calc(var(--dock-size) * .08));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fffdf2;
+  box-shadow: 0 0 5px #ffffdd70;
+  transform: translateX(-50%);
+  pointer-events: none;
+  content: "";
+}
+
+.dock-label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  width: max-content;
+  max-width: 122px;
+  transform: translateX(-50%);
+  border: 1px solid #ffffff3d;
+  border-radius: 8px;
+  padding: 4px 8px;
+  color: #f9faf6;
+  background: #333734ed;
+  box-shadow: 0 4px 12px #191a195c;
+  font-size: .75rem;
+  line-height: 1.3;
+  text-align: center;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.dock-slot[data-highlighted] .dock-label, .dock-slot:focus-visible .dock-label { visibility: visible; }
+
+@media (max-width: 530px) {
+  .dock-group:first-child .dock-slot:nth-child(-n+3) .dock-label { left: 0; transform: none; }
+  .dock-group:last-child .dock-slot:nth-last-child(-n+2) .dock-label { right: 0; left: auto; transform: none; }
+}
+
+.dock-calendar {
+  height: 100%;
+  overflow: auto;
+  padding: 18px clamp(12px, 4vw, 24px);
+  color: #25262a;
+  background: #fbfbfc;
+}
+
+.dock-calendar h3 {
+  margin: 0 0 15px;
+  font-size: clamp(1.125rem, 4vw, 1.4375rem);
+  font-weight: 660;
+}
+
+.dock-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dock-calendar-weekday {
+  padding-block: 7px;
+  color: #5b5c64;
+  font-size: .75rem;
+}
+
+.dock-calendar-grid time {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: min(100%, 35px);
+  min-height: 31px;
+  border-radius: 8px;
+}
+
+.dock-calendar-grid [aria-current="date"] {
+  color: #fff;
+  background: #a64346;
+  font-weight: 700;
+}

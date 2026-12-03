@@ -24,6 +24,7 @@ const glyphs = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.1 15.1 5 5"/>',
   sidebar: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14M5.7 9h.6m-.6 3h.6m-.6 3h.6"/>',
   folder: '<path d="M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z"/>',
+  calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M8 3.8v3.5m8-3.5v3.5M4 9.5h16m-11 4h.1m2.9 0h.1m2.9 0h.1m-6.1 3h.1m2.9 0h.1"/>',
   clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5v5l3 1.7"/>',
   refresh: '<path d="M19.5 8.5A8 8 0 1 0 20 15m0-10v4h-4"/>',
   maximize: '<path d="M7 10V7h3m4 0h3v3m0 4v3h-3m-4 0H7v-3"/>',

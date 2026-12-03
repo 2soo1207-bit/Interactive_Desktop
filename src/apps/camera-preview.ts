@@ -4,6 +4,7 @@ import type { DesktopApp } from './runtime'
 export const cameraApp = {
   id: 'camera',
   name: 'CAMERA',
+  iconImage: 'public-icons/icon_Camera.png',
   glyph: 'video',
   surface: 'tile',
   color: 'ink',

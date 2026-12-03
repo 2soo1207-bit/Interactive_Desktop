@@ -36,6 +36,15 @@ const games: readonly DesktopApp[] = [
     usesCamera: true,
     usesAudio: true,
   },
+  {
+    id: 'kuromi-claw',
+    name: 'Claw Machine',
+    glyph: 'game',
+    surface: 'tile',
+    color: 'lavender',
+    entry: 'apps/kuromi-claw/index.html',
+    keyboardOnly: true,
+  },
 ]
 
 export const apps: readonly DesktopApp[] = [

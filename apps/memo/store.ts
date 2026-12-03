@@ -1,3 +1,5 @@
+import { createClient } from '@supabase/supabase-js'
+
 export const pageSize = 30
 export const maxNickname = 24
 export const maxMessage = 1_000
@@ -16,66 +18,8 @@ interface MemoStore {
   shared: boolean
   list(before: Memo | undefined, signal: AbortSignal): Promise<Memo[]>
   save(draft: Draft, signal: AbortSignal): Promise<Memo>
-  close?(): void
-}
-
-function browserStore(): MemoStore {
-  let connection: Promise<IDBDatabase> | undefined
-
-  function open() {
-    return connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('3ce-guestbook', 1)
-      request.onupgradeneeded = () => {
-        const entries = request.result.createObjectStore('entries', { keyPath: 'id' })
-        entries.createIndex('chronology', ['createdAt', 'id'])
-      }
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-      request.onblocked = () => reject(new Error('Browser storage is busy'))
-    }).catch((error) => {
-      connection = undefined
-      throw error
-    })
-  }
-
-  return {
-    shared: false,
-    async list(before, signal) {
-      const db = await open()
-      signal.throwIfAborted()
-      return new Promise<Memo[]>((resolve, reject) => {
-        const tx = db.transaction('entries')
-        const range = before ? IDBKeyRange.upperBound([before.createdAt, before.id], true) : null
-        const request = tx.objectStore('entries').index('chronology').openCursor(range, 'prev')
-        const page: Memo[] = []
-        request.onsuccess = () => {
-          const cursor = request.result
-          if (!cursor || page.length > pageSize) return
-          page.push(cursor.value as Memo)
-          if (page.length <= pageSize) cursor.continue()
-        }
-        tx.oncomplete = () => resolve(page)
-        tx.onabort = () => reject(tx.error)
-      })
-    },
-    async save(draft, signal) {
-      const db = await open()
-      signal.throwIfAborted()
-      return new Promise<Memo>((resolve, reject) => {
-        const tx = db.transaction('entries', 'readwrite')
-        const entries = tx.objectStore('entries')
-        const found = entries.get(draft.id)
-        let memo = { ...draft, createdAt: new Date().toISOString() }
-        found.onsuccess = () => {
-          if (found.result) memo = found.result as Memo
-          else entries.add(memo)
-        }
-        tx.oncomplete = () => resolve(memo)
-        tx.onabort = () => reject(tx.error)
-      })
-    },
-    close() { void connection?.then((db) => db.close(), () => {}) },
-  }
+  subscribe(receive: (memo: Memo) => void, connected: (live: boolean) => void): () => void
+  close(): void
 }
 
 const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
@@ -93,59 +37,55 @@ function parseMemos(value: unknown): Memo[] {
 }
 
 function supabaseStore(base: string, publishableKey: string): MemoStore {
-  const endpoint = new URL('/rest/v1/guestbook_entries', base)
+  const endpoint = new URL(base)
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password
     || !publishableKey.startsWith('sb_publishable_')) throw new Error('Invalid Supabase configuration')
-
-  async function request(url: URL, signal: AbortSignal, options?: RequestInit) {
-    const headers = new Headers(options?.headers)
-    headers.set('apikey', publishableKey)
-    const response = await fetch(url, { ...options, headers, signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) })
-    if (!response.ok) throw new Error('Shared guestbook unavailable')
-    return parseMemos(await response.json())
-  }
-
+  const client = createClient(base, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
   const select = 'id,nickname,message,created_at'
+  const timeout = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(12000)])
   return {
     shared: true,
-    list(before, signal) {
-      const url = new URL(endpoint)
-      url.search = new URLSearchParams({
-        select, order: 'created_at.desc,id.desc', limit: String(pageSize + 1),
-      }).toString()
+    async list(before, signal) {
+      let query = client.from('guestbook_entries').select(select)
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(pageSize + 1)
       if (before) {
-        const { createdAt, id } = before
-        url.searchParams.set('or', `(created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id}))`)
+        if (!uuidPattern.test(before.id) || !timestampPattern.test(before.createdAt)) throw new Error('Invalid cursor')
+        query = query.or(`created_at.lt.${before.createdAt},and(created_at.eq.${before.createdAt},id.lt.${before.id})`)
       }
-      return request(url, signal)
+      const { data, error } = await query.abortSignal(timeout(signal))
+      if (error) throw error
+      return parseMemos(data)
     },
     async save(draft, signal) {
-      const insert = new URL(endpoint)
-      insert.search = new URLSearchParams({ select, on_conflict: 'id' }).toString()
-      const [inserted] = await request(insert, signal, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=ignore-duplicates,return=representation',
-        },
-        body: JSON.stringify(draft),
-      })
-      if (inserted) return inserted
-
-      // A response may have been lost after a successful write. Read back the same ID.
-      const lookup = new URL(endpoint)
-      lookup.search = new URLSearchParams({ select, id: `eq.${draft.id}` }).toString()
-      const [previous] = await request(lookup, signal)
-      if (!previous || previous.nickname !== draft.nickname || previous.message !== draft.message) {
-        throw new Error('Guestbook submission could not be confirmed')
-      }
-      return previous
+      if (!uuidPattern.test(draft.id) || !draft.nickname.trim() || !draft.message.trim()
+        || draft.nickname.length > maxNickname || draft.message.length > maxMessage) throw new Error('Invalid message')
+      const { data, error } = await client.from('guestbook_entries')
+        .insert({ id: draft.id, nickname: draft.nickname.trim(), message: draft.message.trim() })
+        .select(select).abortSignal(timeout(signal))
+      if (!error && data?.length) return parseMemos(data)[0]
+      signal.throwIfAborted()
+      // Confirm a previous commit after a lost response, without granting UPDATE rights.
+      const lookup = await client.from('guestbook_entries').select(select).eq('id', draft.id).abortSignal(timeout(signal))
+      const [previous] = parseMemos(lookup.data ?? [])
+      if (previous?.nickname === draft.nickname.trim() && previous.message === draft.message.trim()) return previous
+      throw error ?? lookup.error ?? new Error('Guestbook submission could not be confirmed')
     },
+    subscribe(receive, connected) {
+      let active = true
+      const channel = client.channel('memo-' + crypto.randomUUID())
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'guestbook_entries' }, payload => {
+          if (active) for (const memo of parseMemos([payload.new])) receive(memo)
+        })
+        .subscribe(status => { if (active) connected(status === 'SUBSCRIBED') })
+      return () => { active = false; void client.removeChannel(channel) }
+    },
+    close() { void client.removeAllChannels().finally(() => client.realtime.disconnect()) },
   }
 }
 
 export function memoStore(url?: string, key?: string): MemoStore {
-  if (!url && !key) return browserStore()
   if (!url || !key) throw new Error('Missing Supabase configuration')
-  return supabaseStore(url, key)
+  return supabaseStore(url.trim(), key.trim())
 }

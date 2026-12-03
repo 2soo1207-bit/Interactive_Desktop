@@ -1,8 +1,9 @@
 import './style.css'
 import './cover.css'
-import { assetURL, FRAMES, FILTERS, STICKERS, LAYOUT, layoutOf } from './config.ts'
+import { assetURL, FRAME_GROUPS, FRAMES, FILTERS, STICKERS, LAYOUT, layoutOf } from './config.ts'
 import type { Photo, Step, Sticker } from './config.ts'
 import { Images, asPNG, capturePhoto, composeBase, context, makeCanvas, paintResult, stickerAspect } from './graphics.ts'
+import { recolorFrameBackground } from './frame-overlay.ts'
 import { BoothCamera, Shutter, cameraError, wait } from './media.ts'
 import { PrintDelivery } from './motion.ts'
 import { connectDesktop } from '../shared/desktop-host.ts'
@@ -10,6 +11,18 @@ import { connectDesktop } from '../shared/desktop-host.ts'
 const steps: readonly { id: Step; name: string }[] = [
   { id: 'start', name: 'Start' }, { id: 'camera', name: 'Camera' }, { id: 'frame', name: 'Frame' }, { id: 'edit', name: 'Edit' }, { id: 'save', name: 'Save' },
 ]
+const frameChoices = FRAME_GROUPS.map(({ name, frames }) => {
+  const options = frames.map(frame => {
+    const number = String(FRAMES.indexOf(frame) + 1).padStart(2, '0')
+    return `<button type="button" class="pb-frame-option" data-frame="${frame.id}" aria-pressed="false">
+      <span class="pb-frame-sample"><img src="${assetURL(frame.thumbnail)}" alt="" /></span>
+      <span class="pb-frame-label"><small>${number}</small><strong>${frame.name}</strong></span>
+    </button>`
+  }).join('')
+  return frames.length === 1 ? options
+    : `<section class="pb-frame-category" aria-label="${name}"><h2>${name}</h2><div class="pb-frame-grid">${options}</div></section>`
+}).join('')
+
 const app = document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML = `
   <main class="pb-app" data-step="start">
@@ -47,7 +60,7 @@ app.innerHTML = `
         </div>
         <aside class="pb-tools">
           <div class="pb-tool-panel" data-panel="frame">
-            <div class="pb-frame-grid" aria-label="프레임">${FRAMES.map((frame, index) => `<button class="pb-frame-option" data-frame="${frame.id}" aria-pressed="false"><span class="pb-frame-sample"><img src="${assetURL(frame.thumbnail)}" alt="" /></span><span class="pb-frame-label"><small>0${index + 1}</small><strong>${frame.name}</strong></span></button>`).join('')}</div>
+            <div class="pb-frame-grid" role="group" aria-label="프레임">${frameChoices}</div>
             <div class="pb-panel-actions"><button class="pb-link-button" data-action="retake">다시 촬영</button><button class="pb-button pb-primary" data-action="edit">꾸미기 <span aria-hidden="true">↗</span></button></div>
           </div>
           <div class="pb-tool-panel" data-panel="edit" hidden>
@@ -79,8 +92,9 @@ const renderStatus = element<HTMLParagraphElement>('.pb-render-status')
 const sizeInput = element<HTMLInputElement>('.pb-sticker-size'), rotationInput = element<HTMLInputElement>('.pb-sticker-rotation')
 const images = new Images(), shutter = new Shutter(), events = new AbortController(), { signal } = events
 const delivery = new PrintDelivery(strip, element('.pb-workspace'), shutter)
+const defaultFrameId = FRAMES[0]!.id
 const state: { step: Step; photos: Photo[]; frameId: string; filterId: string; stickers: Sticker[]; selected: string | null; capturing: boolean; shot: number; saving: boolean } = {
-  step: 'start', photos: [], frameId: FRAMES[0]!.id, filterId: FILTERS[0]!.id, stickers: [], selected: null, capturing: false, shot: 1, saving: false,
+  step: 'start', photos: [], frameId: defaultFrameId, filterId: FILTERS[0]!.id, stickers: [], selected: null, capturing: false, shot: 1, saving: false,
 }
 let captureController: AbortController | undefined
 let base: HTMLCanvasElement | undefined
@@ -222,6 +236,7 @@ async function startCapture() {
     if (disposed) return
     message()
     element('.pb-live-frame').style.aspectRatio = `${video.videoWidth || 16} / ${video.videoHeight || 9}`
+    state.frameId = defaultFrameId
     state.shot = 1
     go('camera')
   } catch (error) {
@@ -350,7 +365,7 @@ function reset() {
   ++revision; validComposition = false; composing = false
   if (base) { base.width = 0; base.height = 0; base = undefined }
   result.width = 1; result.height = 1; review.width = 1; review.height = 1
-  state.frameId = FRAMES[0]!.id; state.filterId = FILTERS[0]!.id; state.stickers = []; state.selected = null; state.capturing = false; state.shot = 1
+  state.frameId = defaultFrameId; state.filterId = FILTERS[0]!.id; state.stickers = []; state.selected = null; state.capturing = false; state.shot = 1
   message(); renderHitboxes(); go('start')
 }
 async function save() {
@@ -460,3 +475,16 @@ window.addEventListener('pagehide', dispose, { once: true })
 window.addEventListener('pageshow', event => { if (event.persisted && disposed) location.reload() })
 if (import.meta.hot) import.meta.hot.dispose(dispose)
 go('start')
+
+for (const item of FRAMES) {
+  const correction = item.backgroundCorrection
+  if (!correction) continue
+  void images.load(item.thumbnail).then(image => {
+    if (disposed) return
+    const overlay = recolorFrameBackground(image, correction)
+    const sample = makeCanvas(overlay.width / 4, overlay.height / 4)
+    context(sample).drawImage(overlay, 0, 0, sample.width, sample.height)
+    element<HTMLImageElement>(`[data-frame="${item.id}"] img`).src = sample.toDataURL('image/png')
+    sample.width = 0; sample.height = 0
+  }).catch(error => { if (!disposed) console.warn('[Photo Booth] 프레임 미리보기 색상 처리 실패', error) })
+}

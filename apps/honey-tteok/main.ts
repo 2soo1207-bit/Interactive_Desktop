@@ -48,8 +48,8 @@ app.innerHTML = `
     </div>
     <div class="hud" hidden>
       <div class="score-panel"><span><i class="target-color" aria-hidden="true"></i>SCORE</span><strong data-score>0</strong></div>
-      <div class="combo-panel"><span>COMBO</span><strong data-combo>0</strong></div>
       <div class="timer-panel"><span>TIME</span><strong data-timer>00:45</strong></div>
+      <div class="combo-panel"><span>COMBO</span><strong data-combo>0</strong></div>
     </div>
     <div class="frenzy" role="status" hidden>폭탄 타임</div>
     <p class="tracking" role="status" hidden>얼굴을 카메라 중앙에 표시해 주세요.</p>
