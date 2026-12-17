@@ -1,3 +1,4 @@
+import { contentEvent } from '../shared/analytics'
 import './style.css'
 import './cover.css'
 import { assetURL, FRAME_GROUPS, FRAMES, FILTERS, STICKERS, LAYOUT, layoutOf } from './config.ts'
@@ -257,6 +258,7 @@ async function takeFour() {
   const controller = new AbortController()
   captureController = controller
   state.capturing = true; releasePhotos(); capturedAt = new Date()
+  contentEvent('photo_capture_start')
   ++revision; validComposition = false; composing = false
   updateCapture()
   try {
@@ -290,8 +292,10 @@ async function takeFour() {
       flash.classList.remove('is-flashing')
       if (!disposed && state.step === 'camera') {
         if (state.photos.length === 4) {
+          contentEvent('photo_capture_complete', { count: 4 })
           go('frame')
         } else {
+          contentEvent('photo_capture_cancel', { count: state.photos.length })
           releasePhotos()
           state.shot = 1
           go('start')
@@ -387,6 +391,7 @@ async function save() {
     const stamp = [now.getFullYear(), ...[now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()].map(n => String(n).padStart(2, '0'))].join('')
     link.href = url; link.download = `photo-booth-${stamp}.png`
     document.body.append(link); link.click(); link.remove()
+    contentEvent('photo_download', { format: 'png' })
     setTimeout(() => { URL.revokeObjectURL(url); downloads.delete(url) }, 20000)
     message('사진이 저장되었습니다.', 2400)
   } catch (error) { if (!disposed) message(cameraError(error)) }

@@ -1,7 +1,8 @@
+import { contentEvent } from '../shared/analytics'
 import './style.css'
 import { icon } from '../../src/ui/icons.ts'
 import { connectDesktop } from '../shared/desktop-host.ts'
-import { maxMessage, maxNickname, memoStore, pageSize } from './store.ts'
+import { maxMessage, maxNickname, memoStore, pageSize, MemoConfigurationError } from './store.ts'
 import type { Draft, Memo } from './store.ts'
 
 const app = document.querySelector<HTMLElement>('#app')!
@@ -80,8 +81,12 @@ function scheduleReload() {
 try {
   store = memoStore(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
   app.querySelector('[data-storage]')!.textContent = '공개 방명록'
-} catch {
-  listError = '공유 방명록의 연결 설정을 확인해 주세요.'
+} catch (error) {
+  listError = error instanceof MemoConfigurationError
+    ? error.message
+    : '공개 방명록을 초기화하지 못했습니다. 브라우저 콘솔을 확인해 주세요.'
+  app.querySelector('[data-storage]')!.textContent = '공개 방명록 연결 대기'
+  if (!(error instanceof MemoConfigurationError)) console.error('MEMO initialization failed.', error)
   submit.disabled = true
   refresh.disabled = true
 }
@@ -198,6 +203,7 @@ form.addEventListener('submit', async (event) => {
   try {
     const memo = await store.save(draft, signal)
     if (signal.aborted) return
+    contentEvent('guestbook_submit')
     pendingDraft = undefined
     form.reset()
     received.set(memo.id, memo)

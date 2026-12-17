@@ -53,13 +53,13 @@ VITE_SUPABASE_PUBLISHABLE_KEY=여기에_실제_Publishable_Key
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-이름을 정확히 입력하고 각 값에 실제 프로젝트 값을 붙여넣습니다. 현재 배포 파일은 `.github/workflows/pages.yml`입니다. 기존 배포 workflow에는 다음 환경변수가 이미 연결되어 있습니다.
+이름을 정확히 입력하고 각 값에 실제 프로젝트 값을 붙여넣습니다. 같은 이름의 Repository secrets에 저장한 값도 지원합니다. Variables와 Secrets에 모두 있으면 Variables가 우선합니다. 둘 다 비어 있으면 사용자가 제공한 프로젝트 URL과 공개 Publishable Key를 workflow의 기본 환경변수 값으로 사용합니다. 이 두 값은 공개용이며 workflow에 포함됩니다. 현재 배포 파일은 `.github/workflows/pages.yml`입니다. 기존 배포 workflow에는 다음 환경변수가 이미 연결되어 있습니다.
 
 ```yaml
 - run: npm run build:pages
   env:
-    VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-    VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+    VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+    VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
 ```
 
 기존 단계의 다른 환경변수도 함께 유지합니다. Settings → Pages → Source는 GitHub Actions로 선택합니다. 코드 변경을 main에 push하거나 Actions에서 Deploy to GitHub Pages → Run workflow를 실행합니다.

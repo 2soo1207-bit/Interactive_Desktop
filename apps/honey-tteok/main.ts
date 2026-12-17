@@ -1,3 +1,4 @@
+import { contentEvent } from '../shared/analytics'
 import './style.css'
 import { uiFont } from '../shared/typography'
 import { resumeAudio } from '../shared/audio'
@@ -216,6 +217,7 @@ function stopRound() {
 }
 
 function fail(message: string) {
+  contentEvent('content_error', { reason: 'camera_or_tracking' })
   stopRound()
   hud.hidden = tracking.hidden = frenzy.hidden = true
   overlay.hidden = false
@@ -333,6 +335,7 @@ function tick(now: number) {
   if (!game) {
     if (!sample || !chosen) return
     game = new HoneyTteokGame(chosen, playfield.clientWidth, playfield.clientHeight)
+    contentEvent('game_start', { color: chosen })
     overlay.hidden = true
     hud.hidden = false
   }
@@ -412,6 +415,7 @@ function renderRanking(entries: ScoreRecord[]) {
 }
 
 function finish(points: number, color: TteokColor) {
+  contentEvent('game_end', { score: points, color, outcome: 'completed' })
   stopRound()
   finalResult = { id: crypto.randomUUID(), color, score: points }
   find('[data-total]').textContent = scoreFormat.format(points)

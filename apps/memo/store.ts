@@ -22,6 +22,8 @@ interface MemoStore {
   close(): void
 }
 
+export class MemoConfigurationError extends Error {}
+
 const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/
 
@@ -37,9 +39,16 @@ function parseMemos(value: unknown): Memo[] {
 }
 
 function supabaseStore(base: string, publishableKey: string): MemoStore {
-  const endpoint = new URL(base)
+  let endpoint: URL
+  try { endpoint = new URL(base) }
+  catch { throw new MemoConfigurationError('Supabase Project URL 형식을 확인해 주세요.') }
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password
-    || !publishableKey.startsWith('sb_publishable_')) throw new Error('Invalid Supabase configuration')
+    || endpoint.pathname !== '/' || endpoint.search || endpoint.hash) {
+    throw new MemoConfigurationError('Supabase Project URL에는 https://로 시작하는 프로젝트 주소를 입력해 주세요.')
+  }
+  if (!publishableKey.startsWith('sb_publishable_')) {
+    throw new MemoConfigurationError('Supabase Publishable Key에는 sb_publishable_로 시작하는 공개 키를 입력해 주세요.')
+  }
   const client = createClient(base, publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   })
@@ -86,6 +95,12 @@ function supabaseStore(base: string, publishableKey: string): MemoStore {
 }
 
 export function memoStore(url?: string, key?: string): MemoStore {
-  if (!url || !key) throw new Error('Missing Supabase configuration')
-  return supabaseStore(url.trim(), key.trim())
+  const missing = [
+    !url?.trim() && 'VITE_SUPABASE_URL',
+    !key?.trim() && 'VITE_SUPABASE_PUBLISHABLE_KEY',
+  ].filter(Boolean)
+  if (missing.length) {
+    throw new MemoConfigurationError('공개 방명록 설정이 누락되었습니다. ' + missing.join(', ') + ' 설정 후 다시 빌드해 주세요.')
+  }
+  return supabaseStore(url!.trim(), key!.trim())
 }

@@ -1,3 +1,4 @@
+import { contentSession } from '../core/analytics'
 import { publicAsset } from '../appearance'
 import { resumeAudio } from '../../apps/shared/audio'
 import type { AudioOutput } from '../../apps/shared/audio'
@@ -80,7 +81,7 @@ export function mountWindow(container: HTMLElement, app: DesktopApp, context: Ap
       button.innerHTML = appIcon(child)
       label.textContent = child.name
       button.append(label)
-      button.addEventListener('click', () => open(child, button))
+      button.addEventListener('click', event => open(child, button, event.isTrusted ? 'direct' : 'dwell'))
       item.append(button)
       list.append(item)
     }
@@ -111,10 +112,16 @@ export function mountProgram(container: HTMLElement, app: DesktopApp, entry: str
     if (event.isTrusted) requestAudio()
   }
 
+  const session = contentSession(app.id, app.name, options.launchInput)
   const inbox = new AbortController()
+  window.addEventListener('pagehide', () => session.end('page_exit'), { signal: inbox.signal })
   window.addEventListener('message', (event: MessageEvent) => {
     if (event.source !== frame.contentWindow || event.origin !== location.origin) return
     const data = event.data
+    if (data?.type === 'playground:analytics') {
+      session.receive(data.name, data.parameters)
+      return
+    }
     if (data?.type !== 'playground:save-file' || !(data.file instanceof File)) return
 
     void context.files.save(data.file).then(
@@ -125,6 +132,7 @@ export function mountProgram(container: HTMLElement, app: DesktopApp, entry: str
 
   let frameInput: AbortController | undefined
   frame.addEventListener('load', () => {
+    session.ready()
     frameInput?.abort()
     const frameDocument = frame.contentDocument
     if (frameDocument) {
@@ -148,6 +156,7 @@ export function mountProgram(container: HTMLElement, app: DesktopApp, entry: str
   return {
     requestAudio,
     dispose() {
+      session.end('app_close')
       inbox.abort()
       frameInput?.abort()
       try { disconnect() }

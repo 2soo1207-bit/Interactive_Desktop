@@ -1,3 +1,4 @@
+import { contentEvent } from '../shared/analytics'
 import R from '@dimforge/rapier3d-compat'
 import { appVisible, connectDesktop } from '../shared/desktop-host'
 import { Machine } from './machine'
@@ -60,10 +61,17 @@ function phaseChanged(phase: Phase, prize?: Prize) {
   meter.value = machine?.caught ?? 0
   counter.textContent = collectedLabel(meter.value) + ' / ' + collectedLabel(prizes.length)
   if (phase === 'lower') {
+    contentEvent('claw_attempt')
     const picked = machine?.nearest()
     swatch = picked ? new Image() : undefined
     if (swatch && picked) swatch.src = picked.prize.swatch
   }
+  if (phase === 'prize') contentEvent('claw_result', { outcome: 'won', shade: prize?.shade ?? '' })
+  if (phase === 'return' && machine?.result && machine.result !== 'won') {
+    contentEvent('claw_result', { outcome: machine.result })
+  }
+  if (phase === 'swatch') contentEvent('product_view', { shade: prize?.shade ?? '' })
+  if (phase === 'complete') contentEvent('game_end', { outcome: 'completed', count: machine?.caught ?? 0 })
   reward.hidden = phase !== 'prize' && phase !== 'swatch'
   if (!reward.hidden && prize) {
     const isSwatch = phase === 'swatch'
@@ -139,7 +147,10 @@ document.addEventListener('keyup', e => {
 }, { signal })
 start.addEventListener('click', () => {
   if (failed) { location.reload(); return }
-  machine?.start()
+  if (machine && (machine.phase === 'ready' || machine.phase === 'complete')) {
+    machine.start()
+    contentEvent('game_start')
+  }
   canvas.focus({ preventScroll: true })
 }, { signal })
 

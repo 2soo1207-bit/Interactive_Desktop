@@ -1,3 +1,4 @@
+import { contentEvent } from '../shared/analytics'
 import './styles.css'
 import { HandSlots, screenPoint, FINGERS, detectPinch } from './tracking.js'
 import { defaults, loadSettings, SETTINGS_KEY, spokenWord } from './settings.js'
@@ -139,6 +140,10 @@ function onResults(results) {
   for (const { slot, role } of current) {
     const finger = detectPinch(slot.raw, slot.pinch, now, geo.videoWidth / geo.videoHeight)
     if (finger < 0 || finger > 2) continue
+    if (!interactionRecorded) {
+      interactionRecorded = true
+      contentEvent('artwork_interaction', { reason: 'first_pinch' })
+    }
     const point = screenPoint(slot.smooth[FINGERS[finger].tip], geo.videoWidth, geo.videoHeight, geo.crop, geo.width, geo.height, mirrored)
     if (role === 1 && finger === 2) {
       effects.hearts(point.x, point.y, geo.width, geo.height, now)
@@ -150,6 +155,7 @@ function onResults(results) {
   }
 }
 
+let interactionRecorded = false
 function trackingError() {
   if (stopped || starting || trackingFailed) return
   trackingFailed = true
@@ -245,6 +251,7 @@ async function start() {
     lastVideoTime = -1
     cameraState.hidden = true
     root.dataset.state = 'ready'
+    contentEvent('artwork_start')
   } catch (error) {
     if (stopped || token !== startupId) return
     root.dataset.state = 'error'
@@ -334,6 +341,7 @@ function download(blob, filename) {
   document.body.append(link)
   link.click()
   link.remove()
+  contentEvent('artwork_download', { format: filename.endsWith('.png') ? 'png' : 'webm' })
   setTimeout(() => { URL.revokeObjectURL(url); downloadURLs.delete(url) }, 10000)
 }
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-')

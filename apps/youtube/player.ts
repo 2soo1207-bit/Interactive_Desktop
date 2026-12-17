@@ -1,3 +1,4 @@
+import { contentEvent } from '../shared/analytics'
 import { youtubePlayerOrigin } from './channel.ts'
 
 interface Player {
@@ -83,6 +84,8 @@ export function mountVideoPlayer(host: HTMLElement, id: string, controls: Contro
 
   const lifetime = new AbortController()
   const { signal } = lifetime
+  let played = false
+  let completed = false
   let player: Player | undefined
   let readyPlayer: Player | undefined
   let pendingAutoplay: Autoplay | undefined = 'audible'
@@ -229,7 +232,15 @@ export function mountVideoPlayer(host: HTMLElement, id: string, controls: Contro
       },
       onStateChange({ data, target }) {
         if (signal.aborted) return
+        if (data === 0 && !completed) {
+          completed = true
+          contentEvent('video_complete', { video_id: id })
+        }
         if (data === 1) {
+          if (!played) {
+            played = true
+            contentEvent('video_play', { video_id: id })
+          }
           showPlaying(target)
           console.info('[3CE YouTube] 재생 상태입니다.', diagnostics(target))
         } else if ((data === 0 || data === 2) && !controls.play.hidden) {

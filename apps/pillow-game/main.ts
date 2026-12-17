@@ -1,3 +1,4 @@
+import { contentEvent } from '../shared/analytics'
 import './style.css'
 import { PillowGame } from './physics.ts'
 import { PillowDemo } from './demo.ts'
@@ -138,6 +139,7 @@ function begin() {
   showroom.hide()
   game = new PillowGame(shuffledShades(), performance.now()); runShades.length = 0
   started = true; finished = false; game.start(performance.now())
+  contentEvent('game_start')
   root.dataset.mode = 'playing'
   select<HTMLElement>('.pt-start').hidden = true
   select<HTMLElement>('.pt-score').hidden = false
@@ -152,6 +154,7 @@ function showResult() {
   finished = true
   game.pause(performance.now())
   const won = game.phase === 'won'
+  contentEvent('game_end', { score: game.score, outcome: won ? 'won' : 'lost' })
   root.dataset.mode = 'result'
   select<HTMLElement>('.pt-score').hidden = true
   select<HTMLElement>('.pt-play-hint').hidden = true

@@ -39,8 +39,8 @@ jobs:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           VITE_YOUTUBE_FEED_URL: ${{ vars.VITE_YOUTUBE_FEED_URL }}
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://ihhotigpdwdixologema.supabase.co' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_SVECrD_YvHZE5TcNduo9UQ_oBgFfVYs' }}
       - name: Upload built site
         uses: actions/upload-pages-artifact@v4
         with:
